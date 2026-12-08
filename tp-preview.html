@@ -1,30 +1,38 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Hours bars preview</title>
+<meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
-<style>body{padding:24px;background:var(--bg);} .box{max-width:920px;background:#f5efe4;padding:8px 18px;border-radius:10px;}</style>
+<style>body{padding:24px;background:var(--bg);} .box{max-width:920px;background:#f5efe4;padding:8px 18px;border-radius:10px;margin-bottom:28px;}</style>
 </head><body>
-<div class="box"><table id="budgetTable" style="width:100%"><tbody><tr class="task-detail"><td class="accordion-cell" id="cell"></td></tr></tbody></table></div>
+<div class="box"><table style="width:100%"><tbody><tr class="task-detail"><td class="accordion-cell" id="cellA"></td></tr></tbody></table></div>
+<div class="box"><table style="width:100%"><tbody><tr class="task-detail"><td class="accordion-cell" id="cellB"></td></tr></tbody></table></div>
 <script type="module">
 import { fmtHrs } from "./util.js";
+// Made-up people and hours.
 const rows = [
-  ["Cameron Carter", 63, 57], ["Carson Miller", 15, 11.5], ["Chris Wiltsie", 5, 2], ["Jacob Brooks", 12, 6],
-  ["Jo Fang", 45, 40.5], ["Kirby Snideman", 20, 20], ["Taylor Forbush", 15, 6], ["Ana Over", 10, 14],
+  ["Alex Rivera", 63, 57], ["Bea Lund", 15, 11.5], ["Cy Okafor", 5, 2], ["Dana Pike", 12, 6],
+  ["Eli Novak", 45, 40.5], ["Fay Ortiz", 20, 20], ["Gus Hale", 15, 6], ["Hana Sato", 10, 14],
 ];
 const scale = Math.max(1, ...rows.map((r) => Math.max(r[1], r[2])));
-function axisStep(scale) { return [1, 2, 5, 10, 20, 25, 50, 100].find((n) => scale / n <= 8); }
+const axisStep = (s) => [1, 2, 5, 10, 20, 25, 50, 100].find((n) => s / n <= 8);
 const tick = `${(axisStep(scale) / scale) * 100}%`;
-function axisHtml(scale) { const step = axisStep(scale); const t = []; for (let h = 0; h <= scale + 0.001; h += step) t.push(h);
+function axisHtml() { const step = axisStep(scale); const t = []; for (let h = 0; h <= scale + 0.001; h += step) t.push(h);
   return t.map((h, i) => `<span class="tp-tick${i === 0 ? " first" : ""}" style="left:${(h / scale) * 100}%">${fmtHrs(h)}</span>`).join(""); }
-function bar(assigned, logged) {
+function bar(assigned, logged, showLeft) {
   const done = Math.min(logged, assigned), left = Math.max(0, assigned - logged), over = Math.max(0, logged - assigned), total = done + left + over;
   const pct = (n) => `${total ? (n / total) * 100 : 0}%`;
-  return `<div class="hb-wrap"><div class="hb-bar" style="width:${(total / scale) * 100}%;"><span class="hb-logged" style="width:${pct(done)};">${logged > 0 ? `<span class="hb-num">${fmtHrs(logged)}</span>` : ""}</span><span class="hb-left" style="width:${pct(left)};"></span><span class="hb-over" style="width:${pct(over)};">${over > 0 ? `<span class="hb-num">+${fmtHrs(over)}</span>` : ""}</span></div><span class="hb-outside"></span></div>`;
+  return `<div class="hb-wrap"><div class="hb-bar" style="width:${(total / scale) * 100}%;"><span class="hb-logged" style="width:${pct(done)};">${logged > 0 ? `<span class="hb-num">${fmtHrs(logged)}</span>` : ""}</span><span class="hb-left" style="width:${pct(left)};">${showLeft && left > 0 ? `<span class="hb-num">${fmtHrs(left)}</span>` : ""}</span><span class="hb-over" style="width:${pct(over)};">${over > 0 ? `<span class="hb-num">+${fmtHrs(over)}</span>` : ""}</span></div><span class="hb-outside"></span></div>`;
 }
-document.getElementById("cell").innerHTML = `<div class="tp-list tp-hours" style="--tick:${tick}">
-  <div class="tp-row tp-head"><div>Person</div><div class="tp-axis">${axisHtml(scale)}</div><div class="tp-assigned">Remaining</div><div></div></div>
-  ${rows.map(([n, a, l]) => { const left = Math.max(0, a - l); return `<div class="tp-row tp-person"><div class="tp-name">${n}</div><div class="tp-hours-cell">${bar(a, l)}</div><div class="tp-assigned"><input type="number" class="assignHours${left === 0 && l > 0 ? " tp-out" : ""}" value="${left}"><span class="tp-unit">hrs</span></div><div></div></div>`; }).join("")}
+function panel(mode) {
+  const assigned = mode === "assigned";
+  return `<div class="tp-list tp-hours" style="--tick:${tick}">
+  <div class="tp-row tp-head"><div>Person</div><div><div class="tp-axis-title">Logged / Assigned Hours</div><div class="tp-axis">${axisHtml()}</div></div><div class="tp-assigned"><button type="button" class="tp-box-switch">${assigned ? "Assigned" : "Remaining"} Hours <span aria-hidden="true">&#8644;</span></button></div><div></div></div>
+  ${rows.map(([n, a, l]) => { const left = Math.max(0, a - l); const v = assigned ? a : left; return `<div class="tp-row tp-person"><div class="tp-name">${n}</div><div class="tp-hours-cell">${bar(a, l, assigned)}</div><div class="tp-assigned"><input type="number" class="assignHours${!assigned && left === 0 && l > 0 ? " tp-out" : ""}" value="${v}"><span class="tp-unit">hrs</span></div><div></div></div>`; }).join("")}
   <div class="tp-row tp-unassigned"><div class="tp-name">Unassigned</div><div class="tp-open-amt">$20,250.00 of the budget</div><div></div><div></div></div></div>`;
+}
+document.getElementById("cellA").innerHTML = panel("remaining");
+document.getElementById("cellB").innerHTML = panel("assigned");
 document.querySelectorAll(".hb-wrap").forEach((wrap) => { const out = wrap.querySelector(".hb-outside");
   wrap.querySelectorAll(".hb-num").forEach((num) => { const part = num.parentElement; if (num.offsetWidth + 8 <= part.clientWidth) return; num.hidden = true;
-    const c = document.createElement("span"); c.className = part.classList.contains("hb-over") ? "hb-out-over" : "hb-out-logged"; c.textContent = num.textContent; out.appendChild(c); }); });
+    const c = document.createElement("span"); c.className = part.classList.contains("hb-over") ? "hb-out-over" : part.classList.contains("hb-left") ? "hb-out-left" : "hb-out-logged"; c.textContent = num.textContent; out.appendChild(c); }); });
 </script></body></html>
