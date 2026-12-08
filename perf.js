@@ -73,11 +73,12 @@ function loadRecaptcha() {
           out.lazyFetched = "yes";
           const id = await loadRecaptcha();
           const rc = await window.grecaptcha.enterprise.execute(id, { action: "fire_app_check" });
+          out.rcLen = String(rc || "").length;
           const { projectId, appId, apiKey } = cfg;
           const res = await fetch(`https://content-firebaseappcheck.googleapis.com/v1/projects/${projectId}/apps/${appId}:exchangeRecaptchaEnterpriseToken?key=${apiKey}`, {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recaptcha_enterprise_token: rc }),
           });
-          if (!res.ok) throw new Error("exchange " + res.status);
+          if (!res.ok) { out.exchangeErr = res.status + " " + (await res.text()).replace(/\s+/g, " ").slice(0, 160); throw new Error("exchange " + res.status); }
           const j = await res.json();
           return { token: j.token, expireTimeMillis: Date.now() + parseFloat(j.ttl) * 1000 };
         },
@@ -103,13 +104,15 @@ function loadRecaptcha() {
     recaptchaKB: Math.round(res.reduce((s, e) => s + (e.transferSize || 0), 0) / 1024),
     busyMs: r0(longtasks.reduce((s, e) => s + e.duration, 0)),
     lazyFetched: out.lazyFetched || "",
+    exchangeErr: out.exchangeErr || "",
+    rcLen: out.rcLen || "",
   });
   const runs = JSON.parse(localStorage.getItem(KEY) || "[]");
   runs.push(out);
   localStorage.setItem(KEY, JSON.stringify(runs));
   document.getElementById("status").textContent = "Done";
   document.getElementById("now").textContent = JSON.stringify(out);
-  const cols = ["when", "v", "label", "cachedBefore", "pageReady", "modules", "token", "tokenOk", "firstAnswer", "fsResult", "recaptchaFiles", "recaptchaKB", "busyMs", "lazyFetched"];
+  const cols = ["when", "v", "label", "cachedBefore", "pageReady", "modules", "token", "tokenOk", "firstAnswer", "fsResult", "recaptchaFiles", "recaptchaKB", "busyMs", "lazyFetched", "rcLen", "exchangeErr"];
   document.getElementById("runs").innerHTML = "<tr>" + cols.map((c) => `<th>${c}</th>`).join("") + "</tr>" +
     runs.map((r) => "<tr>" + cols.map((c) => `<td>${String(r[c] ?? "").replace(/[<&]/g, "")}</td>`).join("") + "</tr>").join("");
 })().catch((e) => { document.getElementById("status").textContent = "Failed: " + e.message; });
