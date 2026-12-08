@@ -2,10 +2,11 @@
 // ?v=none (no App Check) | sdk (as the app is now) | lazy (fix) ; ?label=...
 const P = new URLSearchParams(location.search);
 const KEY = "pb_perf_runs";
-if (P.get("clear")) { localStorage.removeItem(KEY); location.href = "perf3.html"; }
+if (P.get("clear")) { localStorage.removeItem(KEY); location.href = "perf4.html"; }
 const seq = (P.get("seq") || "").split(",").filter(Boolean);
 const v = seq[0] || P.get("v") || "sdk";
 const plant = P.get("plant") === "1";
+const mem = P.get("mem") === "1";
 const label = P.get("label") || "";
 const t = { start: performance.now() };
 const longtasks = [];
@@ -66,7 +67,7 @@ function idbStore(fn) {
 const KEYID = `${cfg.appId}-[DEFAULT]`;
 
 (async () => {
-  const out = { v: v + (plant ? "+saved" : ""), label, when: new Date().toLocaleTimeString() };
+  const out = { v: v + (plant ? "+saved" : "") + (mem ? "+mem" : ""), label, when: new Date().toLocaleTimeString() };
   if (plant) await idbStore((st) => st.put({ compositeKey: KEYID, value: { token: "timing-test-placeholder", expireTimeMillis: Date.now() + 10 * 60000, issuedAtTimeMillis: Date.now() } }));
   out.cachedBefore = await cachedTokenInfo();
   const [{ initializeApp }, ac, fs] = await Promise.all([
@@ -99,7 +100,7 @@ const KEYID = `${cfg.appId}-[DEFAULT]`;
       isTokenAutoRefreshEnabled: true,
     });
   }
-  const db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
+  const db = fs.initializeFirestore(app, { localCache: mem ? fs.memoryLocalCache() : fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
   t.init = performance.now();
   const tokenP = appCheck ? ac.getToken(appCheck).then((r) => { t.token = performance.now(); out.tokenOk = r.token && r.token.length > 100 ? "ok" : "dummy"; }, (e) => { t.token = performance.now(); out.tokenOk = "err " + e.code; }) : Promise.resolve();
   const fsP = fs.getDoc(fs.doc(db, "staff", "perf-timing-test")).then(() => "read", (e) => e.code).then((r) => { t.firestore = performance.now(); out.fsResult = r; });
@@ -131,6 +132,6 @@ const KEYID = `${cfg.appId}-[DEFAULT]`;
     runs.map((r) => "<tr>" + cols.map((c) => `<td>${String(r[c] ?? "").replace(/[<&]/g, "")}</td>`).join("") + "</tr>").join("");
   if (seq.length > 1) {
     const q = new URLSearchParams(location.search); q.set("seq", seq.slice(1).join(","));
-    setTimeout(() => { location.href = "perf3.html?" + q.toString(); }, 500);
+    setTimeout(() => { location.href = "perf4.html?" + q.toString(); }, 500);
   } else document.getElementById("status").textContent = "All done";
 })().catch((e) => { document.getElementById("status").textContent = "Failed: " + e.message; });
