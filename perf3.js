@@ -2,8 +2,10 @@
 // ?v=none (no App Check) | sdk (as the app is now) | lazy (fix) ; ?label=...
 const P = new URLSearchParams(location.search);
 const KEY = "pb_perf_runs";
-if (P.get("clear")) { localStorage.removeItem(KEY); location.href = "perf2.html"; }
-const v = P.get("v") || "sdk";
+if (P.get("clear")) { localStorage.removeItem(KEY); location.href = "perf3.html"; }
+const seq = (P.get("seq") || "").split(",").filter(Boolean);
+const v = seq[0] || P.get("v") || "sdk";
+const plant = P.get("plant") === "1";
 const label = P.get("label") || "";
 const t = { start: performance.now() };
 const longtasks = [];
@@ -53,8 +55,19 @@ function loadRecaptcha() {
   return recaptchaReady;
 }
 
+function idbStore(fn) {
+  return new Promise((resolve) => {
+    const req = indexedDB.open("firebase-app-check-database", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("firebase-app-check-store", { keyPath: "compositeKey" });
+    req.onsuccess = () => { const tx = req.result.transaction("firebase-app-check-store", "readwrite"); fn(tx.objectStore("firebase-app-check-store")); tx.oncomplete = () => { req.result.close(); resolve(); }; tx.onerror = () => resolve(); };
+    req.onerror = () => resolve();
+  });
+}
+const KEYID = `${cfg.appId}-[DEFAULT]`;
+
 (async () => {
-  const out = { v, label, when: new Date().toLocaleTimeString() };
+  const out = { v: v + (plant ? "+saved" : ""), label, when: new Date().toLocaleTimeString() };
+  if (plant) await idbStore((st) => st.put({ compositeKey: KEYID, value: { token: "timing-test-placeholder", expireTimeMillis: Date.now() + 10 * 60000, issuedAtTimeMillis: Date.now() } }));
   out.cachedBefore = await cachedTokenInfo();
   const [{ initializeApp }, ac, fs] = await Promise.all([
     import("https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js"),
@@ -107,6 +120,7 @@ function loadRecaptcha() {
     exchangeErr: out.exchangeErr || "",
     rcLen: out.rcLen || "",
   });
+  if (plant) await idbStore((st) => st.delete(KEYID));
   const runs = JSON.parse(localStorage.getItem(KEY) || "[]");
   runs.push(out);
   localStorage.setItem(KEY, JSON.stringify(runs));
@@ -115,4 +129,8 @@ function loadRecaptcha() {
   const cols = ["when", "v", "label", "cachedBefore", "pageReady", "modules", "token", "tokenOk", "firstAnswer", "fsResult", "recaptchaFiles", "recaptchaKB", "busyMs", "lazyFetched", "rcLen", "exchangeErr"];
   document.getElementById("runs").innerHTML = "<tr>" + cols.map((c) => `<th>${c}</th>`).join("") + "</tr>" +
     runs.map((r) => "<tr>" + cols.map((c) => `<td>${String(r[c] ?? "").replace(/[<&]/g, "")}</td>`).join("") + "</tr>").join("");
+  if (seq.length > 1) {
+    const q = new URLSearchParams(location.search); q.set("seq", seq.slice(1).join(","));
+    setTimeout(() => { location.href = "perf3.html?" + q.toString(); }, 500);
+  } else document.getElementById("status").textContent = "All done";
 })().catch((e) => { document.getElementById("status").textContent = "Failed: " + e.message; });
