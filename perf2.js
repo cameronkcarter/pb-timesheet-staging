@@ -2,7 +2,7 @@
 // ?v=none (no App Check) | sdk (as the app is now) | lazy (fix) ; ?label=...
 const P = new URLSearchParams(location.search);
 const KEY = "pb_perf_runs";
-if (P.get("clear")) { localStorage.removeItem(KEY); location.href = "perf.html"; }
+if (P.get("clear")) { localStorage.removeItem(KEY); location.href = "perf2.html"; }
 const v = P.get("v") || "sdk";
 const label = P.get("label") || "";
 const t = { start: performance.now() };
