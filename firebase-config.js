@@ -50,17 +50,17 @@ function loadRecaptcha() {
     script.onload = () => window.grecaptcha.enterprise.ready(() => {
       const box = document.createElement("div");
       box.style.display = "none";
-      document.body.appendChild(box);
+      (document.body || document.documentElement).appendChild(box);
       resolve(window.grecaptcha.enterprise.render(box, { sitekey: RECAPTCHA_SITE_KEY, size: "invisible" }));
     });
-    script.onerror = () => { recaptchaWidget = null; reject(new Error("The App Check script didn't load.")); };
+    script.onerror = () => { recaptchaWidget = null; script.remove(); reject(new Error("Couldn't load Google's check.")); };
     document.head.appendChild(script);
   });
   return recaptchaWidget;
 }
 
-// The same two steps Firebase's own reCAPTCHA Enterprise provider takes:
-// Google scores the visit, then Firebase trades that score for a pass.
+// The same two steps as Firebase's own reCAPTCHA provider: get a score from
+// Google, then trade it for an App Check pass.
 async function getAppCheckPass() {
   if (Date.now() < Number(localStorage.getItem(CHECK_FAILED_KEY) || 0)) {
     throw new Error("App Check was turned down a moment ago; trying again later.");
