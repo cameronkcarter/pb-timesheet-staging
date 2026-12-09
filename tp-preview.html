@@ -13,6 +13,7 @@ const rows = [
   ["Alex Rivera", 63, 57], ["Bea Lund", 15, 11.5], ["Cy Okafor", 5, 2], ["Dana Pike", 12, 6],
   ["Eli Novak", 45, 40.5], ["Fay Ortiz", 20, 20], ["Gus Hale", 15, 6], ["Hana Sato", 10, 14], ["Ivy Chen", 8, 0], ["Kai Moss", 62.5, 62.5],
 ];
+const budgetTbody = document.body;
 const scale = Math.max(1, ...rows.map((r) => Math.max(r[1], r[2])));
 function axisStep(scale) {
   return [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((n) => scale / n <= 8) || Math.ceil(scale / 8);
@@ -47,9 +48,10 @@ function taskBarHtml(assigned, logged, scale, showLeft = false) {
 }
 
 // When the logged number runs past the end of the bar, the numbers after the
-// bar move over to clear it.
+// bar move over to clear it. Then the room kept after the bars is sized to
+// what the longest bars' numbers need, so the bars get the rest.
 function fitBarNumbers(root) {
-  root.querySelectorAll(".tp-hours .hb-wrap").forEach((wrap) => {
+  const clear = (wraps) => wraps.forEach((wrap) => {
     const bar = wrap.querySelector(".hb-bar");
     const at = wrap.querySelector(".hb-at");
     const after = wrap.querySelector(".hb-after");
@@ -58,7 +60,32 @@ function fitBarNumbers(root) {
     const past = at.offsetLeft + at.offsetWidth - (bar.offsetLeft + bar.offsetWidth);
     if (past > 0) after.style.marginLeft = `${past}px`;
   });
+  root.querySelectorAll(".tp-hours").forEach((list) => {
+    const wraps = [...list.querySelectorAll(".hb-wrap")];
+    clear(wraps);
+    const cell = wraps[0]?.parentElement;
+    const width = cell ? cell.clientWidth : 0;
+    if (!width) return;
+    let room = 8;
+    wraps.forEach((wrap) => {
+      const bar = wrap.querySelector(".hb-bar");
+      if (!bar || !wrap.offsetWidth) return;
+      const share = bar.offsetWidth / wrap.offsetWidth;
+      const after = wrap.querySelector(".hb-after");
+      const at = wrap.querySelector(".hb-at");
+      let need = after && after.offsetWidth ? after.offsetWidth + 6 + (parseFloat(after.style.marginLeft) || 0) : 0;
+      if (at) need = Math.max(need, at.offsetLeft + at.offsetWidth - bar.offsetWidth);
+      if (share > 0 && need > 0) room = Math.max(room, width - (width - need) / share);
+    });
+    list.style.setProperty("--lab-room", `${Math.ceil(room + 4)}px`);
+    clear(wraps);
+  });
 }
+let fitFrame = 0;
+window.addEventListener("resize", () => {
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(() => fitBarNumbers(budgetTbody));
+});
 
 function barsTitleHtml(mode) {
   return `<span class="tp-title-logged">Logged</span> / <span class="tp-title-left">${mode === "assigned" ? "Remaining Hours" : "Assigned Hours"}</span>`;
@@ -71,7 +98,7 @@ function barsTitleHtml(mode) {
 function boxSwitchHtml(mode) {
   const other = mode === "assigned" ? "Remaining" : "Assigned";
   const name = mode === "assigned" ? "Assigned" : "Remaining";
-  return `<button type="button" class="tp-box-switch" data-action="hours-box" title="Show ${other}" aria-label="${name} hours, switch to ${other}">${name} <span aria-hidden="true">&#8644;</span></button>`;
+  return `<button type="button" class="tp-box-switch" data-action="hours-box" title="Show ${other} Hours" aria-label="${name} hours, switch to ${other} hours">${name} Hours <span aria-hidden="true">&#8644;</span></button>`;
 }
 
 
@@ -79,11 +106,25 @@ function panel(mode) {
   const assigned = mode === "assigned";
   return `<div class="tp-list tp-hours${assigned ? " tp-mode-assigned" : ""}" style="--tick:${axisTickPct(scale)}">
   <div class="tp-row tp-head"><div>Person</div><div>${barsTitleHtml(mode)}</div><div class="tp-assigned">${boxSwitchHtml(mode)}</div></div>
-  ${rows.map(([n, a, l]) => { const left = Math.round((a - l) * 100) / 100; const v = assigned ? a : left; return `<div class="tp-row tp-person"><div class="tp-name"><span class="pb-person"><span class="pb-person-name">${n}</span></span><button class="icon-btn tp-remove" title="Remove from task">&times;</button></div><div class="tp-hours-cell">${taskBarHtml(a, l, scale, assigned)}</div><div class="tp-assigned"><input type="number" class="assignHours${!assigned && left <= 0 && l > 0 ? " tp-out" : ""}" value="${v}"><span class="tp-unit">hrs</span></div></div>`; }).join("")}
+  ${rows.map(([n, a, l]) => { const left = Math.round((a - l) * 100) / 100; const v = assigned ? a : left; return `<div class="tp-row tp-person"><div class="tp-name"><span class="pb-person"><span class="pb-person-name">${n}</span></span><button class="icon-btn tp-remove" title="Remove from task">&times;</button></div><div class="tp-hours-cell">${taskBarHtml(a, l, scale, assigned)}</div><div class="tp-assigned"><button type="button" class="tp-step" data-dir="-1"${a <= l ? " disabled" : ""} data-l="${l}">&minus;</button><input type="number" class="assignHours${!assigned && left <= 0 && l > 0 ? " tp-out" : ""}" value="${v}"><button type="button" class="tp-step" data-dir="1" data-l="${l}">+</button></div></div>`; }).join("")}
   <div class="tp-row tp-axis-row"><div></div><div class="tp-axis">${axisHtml(scale)}</div><div></div></div>
   <div class="tp-row tp-unassigned"><div class="tp-name">Unassigned</div><div class="tp-open-amt">$20,250.00 of the budget</div><div></div></div></div>`;
 }
 document.getElementById("cellA").innerHTML = panel("remaining");
 document.getElementById("cellB").innerHTML = panel("assigned");
 fitBarNumbers(document);
+// Preview only: + and - change the number shown (nothing is saved).
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".tp-step");
+  if (!b || b.disabled) return;
+  const box = b.parentElement.querySelector("input");
+  const dir = Number(b.dataset.dir);
+  const remaining = !b.closest(".tp-mode-assigned");
+  const l = Number(b.dataset.l);
+  let v = Number(box.value) + dir;
+  if (dir < 0) v = Math.max(remaining ? 0 : l, v);
+  box.value = v;
+  b.parentElement.querySelector('[data-dir="-1"]').disabled = remaining ? v <= 0 : v <= l;
+  box.classList.toggle("tp-out", remaining && v <= 0 && l > 0);
+});
 </script></body></html>
