@@ -11,7 +11,7 @@ import { fmtHrs } from "./util.js";
 // Made-up people and hours. Bar code copied from projects.js.
 const rows = [
   ["Alex Rivera", 63, 57], ["Bea Lund", 15, 11.5], ["Cy Okafor", 5, 2], ["Dana Pike", 12, 6],
-  ["Eli Novak", 45, 40.5], ["Fay Ortiz", 20, 20], ["Gus Hale", 15, 6], ["Hana Sato", 10, 14], ["Ivy Chen", 8, 0],
+  ["Eli Novak", 45, 40.5], ["Fay Ortiz", 20, 20], ["Gus Hale", 15, 6], ["Hana Sato", 10, 14], ["Ivy Chen", 8, 0], ["Kai Moss", 62.5, 62.5],
 ];
 const scale = Math.max(1, ...rows.map((r) => Math.max(r[1], r[2])));
 function axisStep(scale) {
@@ -78,10 +78,10 @@ function boxSwitchHtml(mode) {
 function panel(mode) {
   const assigned = mode === "assigned";
   return `<div class="tp-list tp-hours${assigned ? " tp-mode-assigned" : ""}" style="--tick:${axisTickPct(scale)}">
-  <div class="tp-row tp-head"><div>Person</div><div>${barsTitleHtml(mode)}</div><div class="tp-assigned">${boxSwitchHtml(mode)}</div><div></div></div>
-  ${rows.map(([n, a, l]) => { const left = Math.round((a - l) * 100) / 100; const v = assigned ? a : left; return `<div class="tp-row tp-person"><div class="tp-name">${n}</div><div class="tp-hours-cell">${taskBarHtml(a, l, scale, assigned)}</div><div class="tp-assigned"><input type="number" class="assignHours${!assigned && left <= 0 && l > 0 ? " tp-out" : ""}" value="${v}"><span class="tp-unit">hrs</span></div><div></div></div>`; }).join("")}
-  <div class="tp-row tp-axis-row"><div></div><div class="tp-axis">${axisHtml(scale)}</div><div></div><div></div></div>
-  <div class="tp-row tp-unassigned"><div class="tp-name">Unassigned</div><div class="tp-open-amt">$20,250.00 of the budget</div><div></div><div></div></div></div>`;
+  <div class="tp-row tp-head"><div>Person</div><div>${barsTitleHtml(mode)}</div><div class="tp-assigned">${boxSwitchHtml(mode)}</div></div>
+  ${rows.map(([n, a, l]) => { const left = Math.round((a - l) * 100) / 100; const v = assigned ? a : left; return `<div class="tp-row tp-person"><div class="tp-name"><span class="pb-person"><span class="pb-person-name">${n}</span></span><button class="icon-btn tp-remove" title="Remove from task">&times;</button></div><div class="tp-hours-cell">${taskBarHtml(a, l, scale, assigned)}</div><div class="tp-assigned"><input type="number" class="assignHours${!assigned && left <= 0 && l > 0 ? " tp-out" : ""}" value="${v}"><span class="tp-unit">hrs</span></div></div>`; }).join("")}
+  <div class="tp-row tp-axis-row"><div></div><div class="tp-axis">${axisHtml(scale)}</div><div></div></div>
+  <div class="tp-row tp-unassigned"><div class="tp-name">Unassigned</div><div class="tp-open-amt">$20,250.00 of the budget</div><div></div></div></div>`;
 }
 document.getElementById("cellA").innerHTML = panel("remaining");
 document.getElementById("cellB").innerHTML = panel("assigned");
